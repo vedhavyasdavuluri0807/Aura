@@ -1,0 +1,360 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --aura-bg: #eef2f7;
+    --aura-surface: 255 255 255;
+    --aura-surface-elevated: 255 255 255;
+    --aura-border: 15 23 42;
+    --aura-ink: 15 23 42;
+    --aura-ink-muted: 71 85 105;
+    --aura-ink-subtle: 100 116 139;
+    --aura-accent: 79 70 229;
+    --aura-accent-soft: 56 189 248;
+    --aura-glass-bg: rgba(255, 255, 255, 0.62);
+    --aura-glass-bg-strong: rgba(255, 255, 255, 0.78);
+    --aura-glass-bg-subtle: rgba(255, 255, 255, 0.42);
+    --aura-glass-border: rgba(15, 23, 42, 0.08);
+    --aura-glass-highlight: rgba(255, 255, 255, 0.85);
+    --aura-shadow-glass: 0 8px 32px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    --aura-shadow-elevated:
+      0 16px 40px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --aura-shadow-glow: 0 0 28px rgba(79, 70, 229, 0.18);
+    --aura-code-bg: rgba(241, 245, 249, 0.92);
+    --aura-scrollbar: rgba(15, 23, 42, 0.16);
+    --aura-scrollbar-hover: rgba(15, 23, 42, 0.28);
+  }
+
+  .dark {
+    --aura-bg: #080d1a;
+    --aura-surface: 17 24 39;
+    --aura-surface-elevated: 24 33 52;
+    --aura-border: 255 255 255;
+    --aura-ink: 241 245 249;
+    --aura-ink-muted: 168 181 200;
+    --aura-ink-subtle: 118 134 159;
+    --aura-accent: 129 140 248;
+    --aura-accent-soft: 56 189 248;
+    --aura-glass-bg: rgba(17, 25, 44, 0.56);
+    --aura-glass-bg-strong: rgba(20, 29, 51, 0.76);
+    --aura-glass-bg-subtle: rgba(255, 255, 255, 0.035);
+    --aura-glass-border: rgba(255, 255, 255, 0.085);
+    --aura-glass-highlight: rgba(255, 255, 255, 0.12);
+    --aura-shadow-glass: 0 10px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    --aura-shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    --aura-shadow-glow: 0 0 32px rgba(129, 140, 248, 0.22);
+    --aura-code-bg: rgba(9, 13, 25, 0.88);
+    --aura-scrollbar: rgba(255, 255, 255, 0.14);
+    --aura-scrollbar-hover: rgba(255, 255, 255, 0.26);
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--aura-glass-border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--aura-bg);
+    color: rgb(var(--aura-ink));
+    font-family:
+      'Inter',
+      'Segoe UI Variable',
+      'SF Pro Text',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+    overflow: hidden;
+  }
+}
+
+/* Ambient aurora mesh canvas */
+.aura-backdrop {
+  background-color: var(--aura-bg);
+  background-image:
+    radial-gradient(64% 56% at 14% 12%, rgba(99, 102, 241, 0.16), transparent 65%),
+    radial-gradient(58% 48% at 86% 18%, rgba(56, 189, 248, 0.13), transparent 64%),
+    radial-gradient(50% 45% at 52% 96%, rgba(168, 85, 247, 0.1), transparent 62%);
+}
+
+html:not(.dark) .aura-backdrop {
+  background-image:
+    radial-gradient(64% 56% at 12% 10%, rgba(99, 102, 241, 0.13), transparent 64%),
+    radial-gradient(55% 48% at 88% 16%, rgba(14, 165, 233, 0.12), transparent 64%),
+    radial-gradient(50% 45% at 48% 95%, rgba(168, 85, 247, 0.08), transparent 60%);
+}
+
+/* Frosted glass surfaces */
+.glass-panel {
+  background: var(--aura-glass-bg);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--aura-glass-border);
+  box-shadow: var(--aura-shadow-glass);
+}
+
+.glass-panel-strong {
+  background: var(--aura-glass-bg-strong);
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  border: 1px solid var(--aura-glass-border);
+  box-shadow: var(--aura-shadow-elevated);
+}
+
+.glass-subtle {
+  background: var(--aura-glass-bg-subtle);
+  border: 1px solid var(--aura-glass-border);
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--aura-glass-border);
+  color: rgb(var(--aura-ink));
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+html:not(.dark) .glass-input {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: rgba(var(--aura-accent) / 0.55);
+  box-shadow: 0 0 0 3px rgba(var(--aura-accent) / 0.14);
+}
+
+/* Custom slim scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--aura-scrollbar);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--aura-scrollbar-hover);
+}
+
+/* Markdown prose inside chat bubbles */
+.aura-prose {
+  font-size: 0.935rem;
+  line-height: 1.65;
+  color: rgb(var(--aura-ink));
+  word-break: break-word;
+}
+
+.aura-prose p {
+  margin: 0.55rem 0;
+}
+
+.aura-prose p:first-child {
+  margin-top: 0;
+}
+
+.aura-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.aura-prose h1,
+.aura-prose h2,
+.aura-prose h3,
+.aura-prose h4 {
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1rem 0 0.45rem;
+  color: rgb(var(--aura-ink));
+}
+
+.aura-prose h1 {
+  font-size: 1.3rem;
+}
+.aura-prose h2 {
+  font-size: 1.15rem;
+}
+.aura-prose h3 {
+  font-size: 1.02rem;
+}
+
+.aura-prose ul,
+.aura-prose ol {
+  margin: 0.45rem 0;
+  padding-left: 1.4rem;
+}
+
+.aura-prose ul {
+  list-style-type: disc;
+}
+.aura-prose ol {
+  list-style-type: decimal;
+}
+.aura-prose li {
+  margin: 0.22rem 0;
+}
+
+.aura-prose blockquote {
+  margin: 0.65rem 0;
+  padding: 0.45rem 0.9rem;
+  border-left: 3px solid rgba(var(--aura-accent) / 0.55);
+  background: rgba(var(--aura-accent) / 0.06);
+  border-radius: 0 8px 8px 0;
+  color: rgb(var(--aura-ink-muted));
+}
+
+.aura-prose code:not(pre code) {
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 0.84em;
+  padding: 0.14em 0.38em;
+  border-radius: 6px;
+  background: rgba(var(--aura-accent) / 0.11);
+  border: 1px solid var(--aura-glass-border);
+}
+
+.aura-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.7rem 0;
+  font-size: 0.86rem;
+}
+
+.aura-prose th,
+.aura-prose td {
+  border: 1px solid var(--aura-glass-border);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+
+.aura-prose th {
+  background: rgba(var(--aura-accent) / 0.08);
+  font-weight: 600;
+}
+
+.aura-prose a {
+  color: rgb(var(--aura-accent));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Syntax highlight tokens - dark mode */
+.dark .hljs {
+  color: #e2e8f0;
+}
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-literal {
+  color: #c084fc;
+}
+.dark .hljs-string,
+.dark .hljs-regexp {
+  color: #6ee7b7;
+}
+.dark .hljs-number,
+.dark .hljs-built_in,
+.dark .hljs-symbol {
+  color: #fbbf24;
+}
+.dark .hljs-title,
+.dark .hljs-function,
+.dark .hljs-section {
+  color: #7dd3fc;
+}
+.dark .hljs-attr,
+.dark .hljs-variable,
+.dark .hljs-params {
+  color: #cbd5e1;
+}
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+.dark .hljs-type,
+.dark .hljs-class .hljs-title {
+  color: #93c5fd;
+}
+
+/* Syntax highlight tokens - light mode */
+html:not(.dark) .hljs {
+  color: #1e293b;
+}
+html:not(.dark) .hljs-keyword,
+html:not(.dark) .hljs-selector-tag,
+html:not(.dark) .hljs-literal {
+  color: #7c3aed;
+}
+html:not(.dark) .hljs-string,
+html:not(.dark) .hljs-regexp {
+  color: #059669;
+}
+html:not(.dark) .hljs-number,
+html:not(.dark) .hljs-built_in,
+html:not(.dark) .hljs-symbol {
+  color: #d97706;
+}
+html:not(.dark) .hljs-title,
+html:not(.dark) .hljs-function,
+html:not(.dark) .hljs-section {
+  color: #0284c7;
+}
+html:not(.dark) .hljs-attr,
+html:not(.dark) .hljs-variable,
+html:not(.dark) .hljs-params {
+  color: #334155;
+}
+html:not(.dark) .hljs-comment,
+html:not(.dark) .hljs-quote {
+  color: #94a3b8;
+  font-style: italic;
+}
+html:not(.dark) .hljs-type,
+html:not(.dark) .hljs-class .hljs-title {
+  color: #2563eb;
+}
+
+/* Window drag region helper */
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Custom range slider */
+input[type='range'].aura-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--aura-glass-border);
+  outline: none;
+}
+
+input[type='range'].aura-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: rgb(var(--aura-accent));
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
