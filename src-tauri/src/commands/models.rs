@@ -1,7 +1,7 @@
 use crate::error::{AuraError, AuraResult};
-use crate::gguf::parse_gguf_metadata;
+
 use crate::models::{ModelRecord, ModelStatus, ModelStatusPayload};
-use crate::security::{sanitize_filename, validate_existing_dir, validate_existing_file};
+use crate::security::{validate_existing_dir, validate_existing_file};
 use crate::state::AppState;
 use chrono::Utc;
 use std::path::PathBuf;
@@ -12,12 +12,13 @@ use walkdir::WalkDir;
 #[tauri::command]
 pub async fn list_models(state: State<'_, AppState>) -> AuraResult<Vec<ModelRecord>> {
     let mut models = state.db.list_models()?;
-    let active_ports = state.llama.active_ports().await;
+    models.retain(|m| matches!(m.architecture.as_str(),"VEDH"|"qwen2"));
+    let active_models = state.vedh.active_models().await;
 
     for m in &mut models {
-        if let Some(port) = active_ports.get(&m.id) {
+        if active_models.contains(&m.id) {
             m.status = ModelStatus::Running;
-            m.active_port = Some(*port);
+            m.active_port = None;
         } else if m.status == ModelStatus::Running {
             m.status = ModelStatus::Stopped;
             m.active_port = None;
@@ -33,40 +34,10 @@ pub async fn import_model(
     copy_to_aura_dir: bool,
 ) -> AuraResult<ModelRecord> {
     let source = validate_existing_file(&file_path)?;
-    let models_dir = state.models_dir.clone();
-
-    let (target_path, meta, copied_locally) = tokio::task::spawn_blocking(move || -> AuraResult<_> {
-        let meta = parse_gguf_metadata(&source)?;
-
-        let (final_path, copied) = if copy_to_aura_dir {
-            std::fs::create_dir_all(&models_dir)?;
-            let free = fs2::available_space(&models_dir).unwrap_or(u64::MAX);
-            // Require file size + 128 MB headroom
-            if free < meta.file_size.saturating_add(128 * 1024 * 1024) {
-                return Err(AuraError::InsufficientStorage(format!(
-                    "Not enough disk space to copy this model ({:.2} GB needed, {:.2} GB free).",
-                    meta.file_size as f64 / (1024.0 * 1024.0 * 1024.0),
-                    free as f64 / (1024.0 * 1024.0 * 1024.0),
-                )));
-            }
-            let safe_name = sanitize_filename(
-                source
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("model.gguf"),
-            );
-            let dest = models_dir.join(format!("{}_{}", &Uuid::new_v4().to_string()[..8], safe_name));
-            std::fs::copy(&source, &dest)?;
-            (dest, true)
-        } else {
-            (source, false)
-        };
-
-        Ok((final_path, meta, copied))
-    })
-    .await
-    .map_err(|e| AuraError::InvalidModel(format!("Import task failed: {}", e)))??;
-
+    if copy_to_aura_dir { return Err(AuraError::InvalidModel("Select the original export in place".into())); }
+    let meta = crate::vedh::inspect(&source)?;
+    let target_path = source;
+    let copied_locally = false;
     let now = Utc::now().timestamp_millis();
     let record = ModelRecord {
         id: Uuid::new_v4().to_string(),
@@ -121,14 +92,14 @@ pub async fn scan_model_directory(
             let p = entry.path();
             if p.extension()
                 .and_then(|e| e.to_str())
-                .map(|s| s.eq_ignore_ascii_case("gguf"))
+                .map(|s| s.eq_ignore_ascii_case("json") || s.eq_ignore_ascii_case("gguf"))
                 .unwrap_or(false)
             {
                 let canon = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
                 if existing_paths.contains(&canon.to_string_lossy().into_owned()) {
                     continue;
                 }
-                if let Ok(meta) = parse_gguf_metadata(&canon) {
+                if let Ok(meta) = crate::vedh::inspect(&canon) {
                     results.push((canon, meta));
                 }
             }
@@ -191,21 +162,21 @@ pub async fn start_model(
         },
     );
 
-    match state.llama.start_model(&model, &settings).await {
-        Ok(port) => {
+    match state.vedh.start_model(&model, &settings).await {
+        Ok(()) => {
             state.db.set_model_status(&model_id, ModelStatus::Running, None)?;
             let _ = app.emit(
                 "model:status",
                 ModelStatusPayload {
                     model_id: model_id.clone(),
                     status: ModelStatus::Running,
-                    port: Some(port),
+                    port: None,
                     error: None,
                 },
             );
             let mut updated = state.db.get_model(&model_id)?.unwrap_or(model);
             updated.status = ModelStatus::Running;
-            updated.active_port = Some(port);
+            updated.active_port = None;
             Ok(updated)
         }
         Err(e) => {
@@ -249,7 +220,7 @@ pub async fn stop_model(
         },
     );
 
-    state.llama.stop_model(&model_id).await?;
+    state.vedh.stop_model(&model_id).await?;
     state.db.set_model_status(&model_id, ModelStatus::Stopped, None)?;
     let _ = app.emit(
         "model:status",
@@ -280,7 +251,7 @@ pub async fn delete_model(
         .ok_or_else(|| AuraError::NotFound("Model not found.".to_string()))?;
 
     // Always release memory first
-    let _ = state.llama.stop_model(&model_id).await;
+    let _ = state.vedh.stop_model(&model_id).await;
     let _ = app.emit(
         "model:status",
         ModelStatusPayload {

@@ -2,14 +2,15 @@ pub mod commands;
 pub mod db;
 pub mod error;
 pub mod gguf;
-pub mod llama;
+pub mod vedh;
+mod qwen;
 pub mod models;
 pub mod rag;
 pub mod security;
 pub mod state;
 
 use db::Database;
-use llama::LlamaManager;
+use vedh::VedhManager;
 use state::AppState;
 use std::sync::Arc;
 use tauri::{Manager, RunEvent};
@@ -35,11 +36,11 @@ pub fn run() {
 
             let db_path = data_dir.join("aura.sqlite");
             let db = Arc::new(Database::open(&db_path).expect("Failed to initialize Aura SQLite database"));
-            let llama = Arc::new(LlamaManager::new());
+            let vedh = Arc::new(VedhManager::new());
 
             app.manage(AppState {
                 db,
-                llama,
+                vedh,
                 data_dir,
                 models_dir,
                 documents_dir,
@@ -92,9 +93,9 @@ pub fn run() {
     app.run(|app_handle, event| {
         if let RunEvent::ExitRequested { .. } | RunEvent::Exit = event {
             if let Some(state) = app_handle.try_state::<AppState>() {
-                let llama = state.llama.clone();
+                let vedh = state.vedh.clone();
                 tauri::async_runtime::block_on(async move {
-                    llama.stop_all().await;
+                    vedh.stop_all().await;
                 });
             }
         }

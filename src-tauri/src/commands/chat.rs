@@ -1,5 +1,5 @@
 use crate::error::{AuraError, AuraResult};
-use crate::llama::OpenAiMessage;
+use crate::vedh::PromptMessage;
 use crate::models::{
     Attachment, ChatMessage, Citation, Conversation, SendMessageRequest, StreamDonePayload,
     StreamEventPayload,
@@ -79,7 +79,7 @@ pub async fn delete_conversation(
     state: State<'_, AppState>,
     conversation_id: String,
 ) -> AuraResult<()> {
-    let _ = state.llama.cancel_generation(&conversation_id).await;
+    let _ = state.vedh.cancel_generation(&conversation_id).await;
     let paths = state.db.delete_conversation(&conversation_id)?;
     for p in paths {
         let cand = PathBuf::from(&p);
@@ -255,7 +255,7 @@ pub async fn send_message(
 
     // Spawn streaming assistant response in background so UI never blocks
     let db = state.db.clone();
-    let llama = state.llama.clone();
+    let vedh = state.vedh.clone();
     let conv_id = conv.id.clone();
     let model_id = request.model_id.or(conv.model_id);
     let kb_id = request.knowledge_base_id.or(conv.knowledge_base_id);
@@ -265,7 +265,7 @@ pub async fn send_message(
     spawn_assistant_generation(
         app,
         db,
-        llama,
+        vedh,
         conv_id,
         model_id,
         kb_id,
@@ -305,7 +305,7 @@ pub async fn regenerate_response(
     spawn_assistant_generation(
         app,
         state.db.clone(),
-        state.llama.clone(),
+        state.vedh.clone(),
         conversation_id,
         model_id.or(conv.model_id),
         knowledge_base_id.or(conv.knowledge_base_id),
@@ -360,7 +360,7 @@ pub async fn edit_and_resend(
     spawn_assistant_generation(
         app,
         state.db.clone(),
-        state.llama.clone(),
+        state.vedh.clone(),
         conversation_id,
         model_id.or(conv.model_id),
         knowledge_base_id.or(conv.knowledge_base_id),
@@ -376,14 +376,14 @@ pub async fn stop_generation(
     state: State<'_, AppState>,
     conversation_id: String,
 ) -> AuraResult<bool> {
-    Ok(state.llama.cancel_generation(&conversation_id).await)
+    Ok(state.vedh.cancel_generation(&conversation_id).await)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn spawn_assistant_generation(
     app: AppHandle,
     db: std::sync::Arc<crate::db::Database>,
-    llama: std::sync::Arc<crate::llama::LlamaManager>,
+    vedh: std::sync::Arc<crate::vedh::VedhManager>,
     conversation_id: String,
     model_id: Option<String>,
     knowledge_base_id: Option<String>,
@@ -418,7 +418,7 @@ fn spawn_assistant_generation(
         // 1. Perform local RAG retrieval if a knowledge base is attached
         let (rag_context, citations): (String, Vec<Citation>) =
             if let Some(ref kb_id) = knowledge_base_id {
-                match search_knowledge_base(&db, &llama, &settings, kb_id, &query_text, None, None)
+                match search_knowledge_base(&db, &vedh, &settings, kb_id, &query_text, None, None)
                     .await
                 {
                     Ok(results) => build_rag_context(&results),
@@ -441,10 +441,12 @@ fn spawn_assistant_generation(
         );
 
         // 2. Resolve model to run with
-        let active_ports = llama.active_ports().await;
-        let resolved_model_id = model_id.filter(|id| active_ports.contains_key(id)).or_else(|| {
-            active_ports.keys().next().cloned()
-        });
+        let active_models = vedh.active_models().await;
+        let resolved_model_id = match model_id {
+            Some(id) => active_models.get(&id).cloned(),
+            None if active_models.len()==1 => active_models.iter().next().cloned(),
+            None => None,
+        };
 
         let Some(target_model_id) = resolved_model_id else {
             let msg = if !citations.is_empty() {
@@ -464,7 +466,7 @@ fn spawn_assistant_generation(
                         .join("\n")
                 )
             } else {
-                "No local model is currently running. Import a GGUF model and click Start in the Models page (or use the model selector above) to generate responses.".to_string()
+                "Select and start a Qwen GGUF or VEDH model in Models.".to_string()
             };
 
             let _ = db.update_message_completion(
@@ -497,14 +499,14 @@ fn spawn_assistant_generation(
         };
 
         // 3. Build conversation payload with attachments and RAG context
-        let mut oai_messages: Vec<OpenAiMessage> = Vec::new();
+        let mut oai_messages: Vec<PromptMessage> = Vec::new();
         let mut sys_prompt = conv_sys_prompt.unwrap_or_else(|| settings.system_prompt.clone());
         if !rag_context.is_empty() {
             sys_prompt.push_str("\n\n");
             sys_prompt.push_str(&rag_context);
         }
         if !sys_prompt.trim().is_empty() {
-            oai_messages.push(OpenAiMessage {
+            oai_messages.push(PromptMessage {
                 role: "system".to_string(),
                 content: json!(sys_prompt),
             });
@@ -540,18 +542,18 @@ fn spawn_assistant_generation(
 
                 if has_image {
                     content_parts.insert(0, json!({ "type": "text", "text": combined_text }));
-                    oai_messages.push(OpenAiMessage {
+                    oai_messages.push(PromptMessage {
                         role: m.role,
                         content: json!(content_parts),
                     });
                 } else {
-                    oai_messages.push(OpenAiMessage {
+                    oai_messages.push(PromptMessage {
                         role: m.role,
                         content: json!(combined_text),
                     });
                 }
             } else {
-                oai_messages.push(OpenAiMessage {
+                oai_messages.push(PromptMessage {
                     role: m.role,
                     content: json!(m.content),
                 });
@@ -559,19 +561,19 @@ fn spawn_assistant_generation(
         }
 
         // 4. Register cancellation token and stream response
-        let cancel_flag = llama.register_generation(&conversation_id).await;
+        let cancel_flag = vedh.register_generation(&conversation_id).await;
         let app_for_delta = app.clone();
         let conv_for_delta = conversation_id.clone();
         let msg_for_delta = assistant_msg_id.clone();
         let citations_for_delta = citations.clone();
 
-        let result = llama
+        let result = vedh
             .stream_chat_completion(
                 &target_model_id,
                 oai_messages,
                 &settings,
                 cancel_flag.clone(),
-                |delta, full| {
+                move |delta, full| {
                     let _ = app_for_delta.emit(
                         "chat:stream",
                         StreamEventPayload {
@@ -586,7 +588,7 @@ fn spawn_assistant_generation(
             )
             .await;
 
-        llama.unregister_generation(&conversation_id, &cancel_flag).await;
+        vedh.unregister_generation(&conversation_id, &cancel_flag).await;
 
         match result {
             Ok(out) => {

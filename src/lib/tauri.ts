@@ -26,7 +26,7 @@ export const defaultSettings: AppSettings = {
   theme: 'dark',
   defaultModelId: null,
   modelDirectories: [],
-  llamaServerPath: null,
+  vedhCliPath: null,
   systemPrompt:
     'You are Aura, a helpful local assistant. When provided with document excerpts, answer accurately using only the supported facts and cite sources like [1], [2].',
   temperature: 0.7,
@@ -158,8 +158,8 @@ export const auraApi = {
   pickModelFile: async (): Promise<string | null> => {
     const selected = await open({
       multiple: false,
-      title: 'Import GGUF Model',
-      filters: [{ name: 'GGUF Models', extensions: ['gguf'] }],
+      title: 'Import model',
+      filters: [{ name: 'Qwen GGUF or VEDH config', extensions: ['gguf', 'json'] }],
     });
     return typeof selected === 'string' ? selected : null;
   },
@@ -215,7 +215,7 @@ export const auraApi = {
   pickExecutable: async (): Promise<string | null> => {
     const selected = await open({
       multiple: false,
-      title: 'Select llama-server Binary',
+      title: 'Select vedh-cli Binary',
     });
     return typeof selected === 'string' ? selected : null;
   },

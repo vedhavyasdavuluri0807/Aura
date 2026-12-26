@@ -6,7 +6,7 @@ pub struct AppSettings {
     pub theme: String, // "dark" | "light" | "system"
     pub default_model_id: Option<String>,
     pub model_directories: Vec<String>,
-    pub llama_server_path: Option<String>,
+    pub vedh_cli_path: Option<String>,
     pub system_prompt: String,
     pub temperature: f32,
     pub top_p: f32,
@@ -29,7 +29,7 @@ impl Default for AppSettings {
             theme: "dark".to_string(),
             default_model_id: None,
             model_directories: Vec::new(),
-            llama_server_path: None,
+            vedh_cli_path: None,
             system_prompt: "You are Aura, a helpful local assistant. When provided with document excerpts, answer accurately using only the supported facts and cite sources like [1], [2].".to_string(),
             temperature: 0.7,
             top_p: 0.9,
@@ -58,7 +58,7 @@ pub struct SystemInfo {
     pub cpu_cores: usize,
     pub disk_free_bytes: u64,
     pub data_dir: String,
-    pub llama_server_detected: Option<String>,
+    pub vedh_cli_detected: Option<String>,
     pub app_version: String,
 }
 

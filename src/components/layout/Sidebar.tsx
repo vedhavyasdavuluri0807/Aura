@@ -2,12 +2,15 @@ import {
   Clock,
   Cpu,
   FileText,
+  FolderKanban,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Settings,
   Sparkles,
+  UsersRound,
+  Wrench,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAuraStore } from '@/store/useAuraStore';
@@ -16,6 +19,9 @@ import type { PageRoute } from '@/types';
 const navItems: Array<{ route: PageRoute; label: string; icon: typeof Sparkles }> = [
   { route: 'welcome', label: 'Welcome', icon: Sparkles },
   { route: 'chat', label: 'Chat', icon: MessageSquare },
+  { route: 'projects', label: 'Projects', icon: FolderKanban },
+  { route: 'skills', label: 'Skills', icon: Wrench },
+  { route: 'teamwork', label: 'Teamwork', icon: UsersRound },
   { route: 'models', label: 'Models', icon: Cpu },
   { route: 'documents', label: 'Documents', icon: FileText },
   { route: 'history', label: 'History', icon: Clock },

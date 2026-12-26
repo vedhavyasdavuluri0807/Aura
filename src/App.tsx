@@ -4,6 +4,9 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { StatusBar } from '@/components/layout/StatusBar';
 import { TitleBar } from '@/components/layout/TitleBar';
 import { ChatPage } from '@/pages/ChatPage';
+import { ProjectsPage } from '@/pages/ProjectsPage';
+import { SkillsPage } from '@/pages/SkillsPage';
+import { TeamworkPage } from '@/pages/TeamworkPage';
 import { DocumentsPage } from '@/pages/DocumentsPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { ModelsPage } from '@/pages/ModelsPage';
@@ -35,6 +38,12 @@ export function App() {
         return <WelcomePage />;
       case 'chat':
         return <ChatPage />;
+      case 'projects':
+        return <ProjectsPage />;
+      case 'skills':
+        return <SkillsPage />;
+      case 'teamwork':
+        return <TeamworkPage />;
       case 'models':
         return <ModelsPage />;
       case 'documents':

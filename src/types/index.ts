@@ -1,4 +1,13 @@
-export type PageRoute = 'welcome' | 'chat' | 'models' | 'documents' | 'history' | 'settings';
+export type PageRoute =
+  | 'welcome'
+  | 'chat'
+  | 'projects'
+  | 'skills'
+  | 'teamwork'
+  | 'models'
+  | 'documents'
+  | 'history'
+  | 'settings';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
 
@@ -8,7 +17,7 @@ export interface AppSettings {
   theme: ThemeMode;
   defaultModelId: string | null;
   modelDirectories: string[];
-  llamaServerPath: string | null;
+  vedhCliPath: string | null;
   systemPrompt: string;
   temperature: number;
   topP: number;
@@ -33,7 +42,7 @@ export interface SystemInfo {
   cpuCores: number;
   diskFreeBytes: number;
   dataDir: string;
-  llamaServerDetected: string | null;
+  vedhCliDetected: string | null;
   appVersion: string;
 }
 
@@ -194,4 +203,43 @@ export interface ToastItem {
   type: 'info' | 'success' | 'warning' | 'error';
   title: string;
   message?: string;
+}
+
+export type SkillStatus = 'ready' | 'coming-soon';
+
+export interface AuraSkill {
+  id: string;
+  name: string;
+  description: string;
+  category: 'Development' | 'Research' | 'Documents' | 'Productivity';
+  icon: string;
+  status: SkillStatus;
+  enabled: boolean;
+}
+
+export type TeamAgentRole = 'Coordinator' | 'Researcher' | 'Developer' | 'Tester' | 'Auditor';
+
+export interface TeamAgent {
+  id: string;
+  name: string;
+  role: TeamAgentRole;
+  model: string;
+  status: 'idle' | 'working' | 'done';
+}
+
+export interface TeamTask {
+  id: string;
+  title: string;
+  description: string;
+  assigneeId: string;
+  status: 'backlog' | 'in-progress' | 'review' | 'done';
+}
+
+export interface AuraProject {
+  id: string;
+  name: string;
+  description: string;
+  updatedAt: number;
+  taskCount: number;
+  agentCount: number;
 }

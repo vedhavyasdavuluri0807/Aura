@@ -23,7 +23,6 @@ import { useAuraStore } from '@/store/useAuraStore';
 import type { ModelRecord } from '@/types';
 
 export function ModelsPage() {
-  const [copyOnImport, setCopyOnImport] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ModelRecord | null>(null);
   const [deleteFile, setDeleteFile] = useState(false);
 
@@ -42,7 +41,7 @@ export function ModelsPage() {
     if (!isDesktop) return;
     const path = await auraApi.pickModelFile();
     if (path) {
-      await importModel(path, copyOnImport);
+      await importModel(path, false);
     }
   };
 
@@ -78,19 +77,10 @@ export function ModelsPage() {
           <div>
             <h1 className="text-xl font-semibold text-aura-ink">Models</h1>
             <p className="text-xs text-aura-inkMuted mt-1">
-              Manage local GGUF models and memory allocation.
+              Local CPU · Qwen2 / 2.5 Instruct GGUF or VEDH config.json
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <label className="hidden sm:flex items-center gap-2 text-xs text-aura-inkMuted mr-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={copyOnImport}
-                onChange={(e) => setCopyOnImport(e.target.checked)}
-                className="rounded accent-aura-accent"
-              />
-              <span>Copy to Aura folder</span>
-            </label>
             <Button
               variant="secondary"
               onClick={() => void handleAddDirectory()}
@@ -101,7 +91,7 @@ export function ModelsPage() {
             </Button>
             <Button variant="primary" onClick={() => void handleImport()} disabled={!isDesktop}>
               <Plus className="h-4 w-4" />
-              <span>Import GGUF</span>
+              <span>Import model</span>
             </Button>
           </div>
         </div>
@@ -134,7 +124,7 @@ export function ModelsPage() {
               <span className="text-aura-inkMuted">
                 Runtime:{' '}
                 <strong className="text-aura-ink">
-                  {systemInfo.llamaServerDetected ? 'llama-server ready' : 'llama-server missing'}
+                  {systemInfo.vedhCliDetected ? 'vedh-cli ready' : 'Optional VEDH CLI unset'}
                 </strong>
               </span>
             </div>
@@ -147,11 +137,11 @@ export function ModelsPage() {
             <EmptyState
               icon={<Cpu className="h-6 w-6" />}
               title="No models imported"
-              description="Import a local .gguf file or scan a folder containing GGUF models. Aura remains fully usable for document indexing and search without a model."
+              description="Choose a Qwen2 or Qwen2.5 Instruct .gguf beside its matching tokenizer.json, or select a VEDH export’s config.json."
               action={
                 <Button variant="primary" onClick={() => void handleImport()} disabled={!isDesktop}>
                   <Plus className="h-4 w-4" />
-                  <span>Import GGUF Model</span>
+                  <span>Import model</span>
                 </Button>
               }
             />
@@ -356,7 +346,7 @@ export function ModelsPage() {
                 onChange={(e) => setDeleteFile(e.target.checked)}
                 className="accent-rose-500"
               />
-              <span>Also delete the copied .gguf file from Aura storage</span>
+              <span>Also delete the copied model file from Aura storage</span>
             </label>
           )}
         </div>
