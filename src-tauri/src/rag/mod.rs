@@ -4,7 +4,7 @@ pub mod parsers;
 
 use crate::db::Database;
 use crate::error::AuraResult;
-use crate::llama::LlamaManager;
+use crate::vedh::VedhManager;
 use crate::models::{
     AppSettings, Citation, DocumentChunk, DocumentRecord, IndexingProgressPayload, SearchResult,
 };
@@ -15,7 +15,7 @@ use uuid::Uuid;
 /// Index (or re-index) a document completely locally, caching embeddings in SQLite.
 pub async fn index_document<F>(
     db: &Arc<Database>,
-    llama: &Arc<LlamaManager>,
+    _vedh: &Arc<VedhManager>,
     settings: &AppSettings,
     doc: &DocumentRecord,
     mut on_progress: F,
@@ -77,19 +77,7 @@ where
         return Err(crate::error::AuraError::DocumentParse(msg));
     }
 
-    // Decide embedding backend: running local llama.cpp embedding model if available, else built-in pure-Rust offline embedder
-    let remote_local_emb = llama
-        .get_running_embedding_endpoint(settings.embedding_model_id.as_deref())
-        .await;
-    let active_embed_model = if remote_local_emb.is_some() {
-        settings
-            .embedding_model_id
-            .clone()
-            .unwrap_or_else(|| "llama-local-embed".to_string())
-    } else {
-        embeddings::LOCAL_EMBED_MODEL_ID.to_string()
-    };
-
+    let active_embed_model = embeddings::LOCAL_EMBED_MODEL_ID.to_string();
     let total = text_chunks.len();
     let mut rows_to_store: Vec<(DocumentChunk, String, Vec<u8>)> = Vec::with_capacity(total);
 
@@ -100,21 +88,7 @@ where
         let vec_bytes = if let Some(hit) = cached {
             hit
         } else {
-            let mut vec = if let Some((port, ref api_key)) = remote_local_emb {
-                match llama.request_local_embedding(port, api_key, &tc.content).await {
-                    Ok(mut v) => {
-                        embeddings::l2_normalize(&mut v);
-                        v
-                    }
-                    Err(_) => {
-                        // Graceful fallback to built-in offline embedder if local server fails
-                        let content_clone = tc.content.clone();
-                        tokio::task::spawn_blocking(move || embeddings::embed_local(&content_clone))
-                            .await
-                            .unwrap_or_else(|_| vec![0.0; embeddings::LOCAL_EMBED_DIMS])
-                    }
-                }
-            } else {
+            let mut vec = {
                 let content_clone = tc.content.clone();
                 tokio::task::spawn_blocking(move || embeddings::embed_local(&content_clone))
                     .await
@@ -179,7 +153,7 @@ where
 /// Semantic + lexical hybrid search over a local knowledge base.
 pub async fn search_knowledge_base(
     db: &Arc<Database>,
-    llama: &Arc<LlamaManager>,
+    _vedh: &Arc<VedhManager>,
     settings: &AppSettings,
     knowledge_base_id: &str,
     query: &str,
@@ -199,32 +173,13 @@ pub async fn search_knowledge_base(
         return Ok(Vec::new());
     }
 
-    let remote_local_emb = llama
-        .get_running_embedding_endpoint(settings.embedding_model_id.as_deref())
-        .await;
-
-    let remote_query_vec = if let Some((port, ref api_key)) = remote_local_emb {
-        llama.request_local_embedding(port, api_key, q).await.ok().map(|mut v| {
-            embeddings::l2_normalize(&mut v);
-            v
-        })
-    } else {
-        None
-    };
-
     let local_query_vec = embeddings::embed_local(q);
 
     let mut results: Vec<SearchResult> = stored
         .into_iter()
         .map(|(chunk, vec_bytes)| {
             let doc_vec = embeddings::bytes_to_vector(&vec_bytes);
-            let score = if let Some(ref rq) = remote_query_vec {
-                if rq.len() == doc_vec.len() {
-                    embeddings::hybrid_score(q, rq, &chunk.content, &doc_vec)
-                } else {
-                    embeddings::hybrid_score(q, &local_query_vec, &chunk.content, &embeddings::embed_local(&chunk.content))
-                }
-            } else if local_query_vec.len() == doc_vec.len() {
+            let score = if local_query_vec.len() == doc_vec.len() {
                 embeddings::hybrid_score(q, &local_query_vec, &chunk.content, &doc_vec)
             } else {
                 embeddings::hybrid_score(q, &local_query_vec, &chunk.content, &embeddings::embed_local(&chunk.content))

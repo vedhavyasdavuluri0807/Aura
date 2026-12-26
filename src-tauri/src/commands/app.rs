@@ -1,5 +1,5 @@
 use crate::error::{AuraError, AuraResult};
-use crate::llama::LlamaManager;
+use crate::vedh::VedhManager;
 use crate::models::{AppSettings, SystemInfo};
 use crate::security::validate_existing_dir;
 use crate::state::AppState;
@@ -15,7 +15,7 @@ pub async fn get_system_info(state: State<'_, AppState>) -> AuraResult<SystemInf
         let mut sys = System::new_all();
         sys.refresh_memory();
         let disk_free = fs2::available_space(&data_dir).unwrap_or(0);
-        let llama_detected = LlamaManager::discover_llama_server(settings.llama_server_path.as_deref())
+        let vedh_detected = VedhManager::discover(settings.vedh_cli_path.as_deref())
             .map(|p| p.to_string_lossy().into_owned());
 
         SystemInfo {
@@ -26,7 +26,7 @@ pub async fn get_system_info(state: State<'_, AppState>) -> AuraResult<SystemInf
             cpu_cores: sys.cpus().len().max(1),
             disk_free_bytes: disk_free,
             data_dir: data_dir.to_string_lossy().into_owned(),
-            llama_server_detected: llama_detected,
+            vedh_cli_detected: vedh_detected,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
         }
     })

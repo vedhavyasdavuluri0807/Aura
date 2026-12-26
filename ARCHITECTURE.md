@@ -15,13 +15,13 @@ Aura separates its desktop shell into a reactive React + TypeScript frontend and
 │                         Rust Backend (Tauri 2)                       │
 │  ┌──────────────┐  ┌──────────────────┐  ┌────────────────────────┐  │
 │  │  SQLite DB   │  │   Model Manager  │  │      RAG Engine        │  │
-│  │  (WAL mode)  │  │  GGUF + Process  │  │  Parsers / Chunker /   │  │
-│  │              │  │   llama-server   │  │  Embeddings / Search   │  │
+│  │  (WAL mode)  │  │  VEDH + Process  │  │  Parsers / Chunker /   │  │
+│  │              │  │   vedh-cli   │  │  Embeddings / Search   │  │
 │  └──────────────┘  └────────┬─────────┘  └───────────┬────────────┘  │
 └─────────────────────────────┼────────────────────────┼───────────────┘
-                              │ HTTP loopback only     │
+                              │ CLI arguments/JSON     │
                               ▼ (127.0.0.1:<port>)     ▼
-                       llama-server child        Pure-Rust local
+                       vedh-cli child        Pure-Rust local
                        (ephemeral API key)       embedder (384-d)
 ```
 
@@ -34,10 +34,10 @@ Aura separates its desktop shell into a reactive React + TypeScript frontend and
 - `src/pages/`:
   - `WelcomePage.tsx`: Onboarding screen, quick actions, and live RAM/disk/runtime summary.
   - `ChatPage.tsx`: Virtualized message list (`@tanstack/react-virtual`), model selector, streaming indicator, stop, regenerate, edit/resend, attachments, and citations.
-  - `ModelsPage.tsx`: GGUF import, directory scanning, RAM/storage validation feedback, start/stop/unload/delete controls.
+  - `ModelsPage.tsx`: VEDH import, directory scanning, RAM/storage validation feedback, start/stop/unload/delete controls.
   - `DocumentsPage.tsx`: Knowledge base CRUD, document import, indexing progress, chunk inspector, re-index/delete, and semantic search tester.
   - `HistoryPage.tsx`: Searchable, date-grouped conversation list with rename and delete actions.
-  - `SettingsPage.tsx`: Theme toggle (dark/light/system), `llama-server` path, inference sliders, chunking/retrieval settings, embedding cache management, and privacy status.
+  - `SettingsPage.tsx`: Theme toggle (dark/light/system), `vedh-cli` path, inference sliders, chunking/retrieval settings, embedding cache management, and privacy status.
 - `src/components/chat/MarkdownContent.tsx`: Renders Markdown with `react-markdown`, `remark-gfm`, and `rehype-highlight` with raw HTML disabled so scripts inside model output or documents can never execute.
 
 ### Backend (`src-tauri/src/`)
@@ -53,15 +53,11 @@ Aura separates its desktop shell into a reactive React + TypeScript frontend and
   - `document_chunks` (stores serialized `f32` little-endian vector BLOBs alongside text and page/section metadata)
   - `embedding_cache` (SHA-256 keyed cache per embedding model)
 - `gguf.rs`: Pure-Rust GGUF v2/v3 header parser validating magic bytes and extracting model name, architecture, quantization (`general.file_type` with filename fallback), context length, embedding length, parameter size label, and conservative RAM estimate.
-- `llama.rs`: Manages local `llama-server` child processes bound strictly to `127.0.0.1` on ephemeral ports with per-session random bearer keys.
-  - Validates available system RAM before starting a model.
-  - Streams Server-Sent Events (SSE) with ~20ms micro-batching to keep the UI smooth.
-  - Supports immediate cancellation via per-conversation `AtomicBool` flags.
-  - Terminates child processes on unload or app exit to deterministically release all model RAM/VRAM.
+- `vedh.rs` validates local exports and queues CPU generation through vedh-cli. Each request starts a child process, parses one JSON result and releases the weights on exit. Prompts are visible in process arguments.
 - `rag/`:
   - `parsers.rs`: Local text extraction for PDF (`lopdf`, per-page metadata), DOCX (`zip` + `quick-xml`, heading/section tracking, zip-bomb cap), Markdown (heading sections), CSV (header-labeled row windows), JSON (object key / array batch sections), and plain text.
   - `chunker.rs`: UTF-8-safe overlapping chunker snapping to natural paragraph/sentence/word boundaries while preserving page and section metadata.
-  - `embeddings.rs`: Built-in deterministic 384-dim offline embedder (sublinear TF unigrams + prefix stems + char trigrams + bigrams, L2-normalized) with optional local `llama-server` `/v1/embeddings` support when an embedding GGUF model is running. Search uses hybrid scoring (70% cosine similarity + 30% exact token recall).
+  - `embeddings.rs`: Built-in deterministic 384-dim offline embedder (sublinear TF unigrams + prefix stems + char trigrams + bigrams, L2-normalized). Search uses hybrid scoring (70% cosine similarity + 30% exact token recall).
   - `mod.rs`: Background indexing pipeline emitting `rag:progress` events, SQLite cache lookup/insert, semantic search, and numbered citation context builder.
 - `security.rs`: Path validation, null-byte and `..` rejection, `ensure_within_dir` canonicalization check, extension allowlists, filename sanitization, and `ensure_loopback_url` enforcement.
 
@@ -83,7 +79,7 @@ Aura separates its desktop shell into a reactive React + TypeScript frontend and
 
 ## Privacy & Security Guarantees
 
-- **No External Network Stack**: `reqwest` is compiled with `default-features = false` (no TLS backend) and `no_proxy()`. Every request passes `ensure_loopback_url`.
+- Aura uses a local executable for generation. Only select a trusted build.
 - **Strict CSP**: `tauri.conf.json` restricts `connect-src` to `'self'`, Tauri IPC, and `http://127.0.0.1:*`.
 - **Zero Telemetry**: Telemetry is disabled unconditionally at both UI and database layers.
 - **No Code Execution in Documents**: Parsers extract plain text only; `quick-xml` avoids external entity expansion; Markdown rendering disables raw HTML.

@@ -163,11 +163,11 @@ pub async fn import_documents(
 
         // Kick off non-blocking local indexing in background task
         let db = state.db.clone();
-        let llama = state.llama.clone();
+        let vedh = state.vedh.clone();
         let settings_clone = settings.clone();
         let app_clone = app.clone();
         tokio::spawn(async move {
-            let _ = index_document(&db, &llama, &settings_clone, &doc, |progress| {
+            let _ = index_document(&db, &vedh, &settings_clone, &doc, |progress| {
                 let _ = app_clone.emit("rag:progress", progress);
             })
             .await;
@@ -192,11 +192,11 @@ pub async fn reindex_document(
     state.db.delete_document_chunks(&document_id)?;
 
     let db = state.db.clone();
-    let llama = state.llama.clone();
+    let vedh = state.vedh.clone();
     let doc_clone = doc.clone();
     let app_clone = app.clone();
     tokio::spawn(async move {
-        let _ = index_document(&db, &llama, &settings, &doc_clone, |progress| {
+        let _ = index_document(&db, &vedh, &settings, &doc_clone, |progress| {
             let _ = app_clone.emit("rag:progress", progress);
         })
         .await;
@@ -235,7 +235,7 @@ pub async fn search_knowledge_base_cmd(
     let settings = state.db.get_settings()?;
     search_knowledge_base(
         &state.db,
-        &state.llama,
+        &state.vedh,
         &settings,
         &knowledge_base_id,
         &query,

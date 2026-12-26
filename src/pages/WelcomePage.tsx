@@ -57,7 +57,7 @@ export function WelcomePage() {
             </div>
             <h2 className="text-sm font-semibold text-aura-ink">Local Models</h2>
             <p className="text-xs text-aura-inkMuted mt-1.5 leading-relaxed">
-              Import GGUF models, inspect quantization and context limits, and manage RAM cleanly.
+              Import VEDH models, inspect quantization and context limits, and manage RAM cleanly.
             </p>
             <p className="text-[11px] font-medium text-aura-accent mt-3">
               {models.length} installed
@@ -121,9 +121,9 @@ export function WelcomePage() {
             <div className="flex items-center gap-2 text-aura-inkMuted">
               <Cpu className="h-4 w-4 text-emerald-400" />
               <span>
-                llama.cpp:{' '}
+                VEDH CLI:{' '}
                 <strong className="text-aura-ink">
-                  {systemInfo.llamaServerDetected ? 'Detected' : 'Not detected'}
+                  {systemInfo.vedhCliDetected ? 'Detected' : 'Not detected'}
                 </strong>
               </span>
             </div>

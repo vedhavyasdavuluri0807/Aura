@@ -1,6 +1,6 @@
 use aura_lib::db::Database;
 use aura_lib::gguf::parse_gguf_metadata;
-use aura_lib::llama::LlamaManager;
+use aura_lib::vedh::VedhManager;
 use aura_lib::models::{
     AppSettings, ChatMessage, Conversation, DocumentRecord, KnowledgeBase, ModelRecord, ModelStatus,
 };
@@ -103,7 +103,7 @@ async fn pdf_index_search_cite_reindex_cache_and_delete() {
     create_test_pdf(&pdf_path);
 
     let db = Arc::new(Database::open(&db_path).unwrap());
-    let llama = Arc::new(LlamaManager::new());
+    let vedh = Arc::new(VedhManager::new());
     let settings = AppSettings::default();
 
     let kb = KnowledgeBase {
@@ -138,7 +138,7 @@ async fn pdf_index_search_cite_reindex_cache_and_delete() {
 
     // 1. Index the PDF locally and capture progress events
     let mut stages = Vec::new();
-    let indexed = index_document(&db, &llama, &settings, &doc, |p| {
+    let indexed = index_document(&db, &vedh, &settings, &doc, |p| {
         stages.push(p.stage);
     })
     .await
@@ -157,7 +157,7 @@ async fn pdf_index_search_cite_reindex_cache_and_delete() {
     // 2. Ask a question about Page 2 and verify exact page citation
     let results = search_knowledge_base(
         &db,
-        &llama,
+        &vedh,
         &settings,
         "kb-1",
         "What was the quarterly revenue and operating margin?",
@@ -175,7 +175,7 @@ async fn pdf_index_search_cite_reindex_cache_and_delete() {
 
     // 3. Re-index the PDF and confirm cache is reused (count does not duplicate)
     db.delete_document_chunks("doc-1").unwrap();
-    let reindexed = index_document(&db, &llama, &settings, &doc, |_| {}).await.unwrap();
+    let reindexed = index_document(&db, &vedh, &settings, &doc, |_| {}).await.unwrap();
     assert_eq!(reindexed.chunk_count, 2);
     assert_eq!(db.count_cached_embeddings().unwrap(), 2);
 
@@ -183,7 +183,7 @@ async fn pdf_index_search_cite_reindex_cache_and_delete() {
     db.delete_document("doc-1").unwrap();
     let after_delete = search_knowledge_base(
         &db,
-        &llama,
+        &vedh,
         &settings,
         "kb-1",
         "quarterly revenue",

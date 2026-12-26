@@ -17,6 +17,8 @@ import type {
   SystemInfo,
   ThemeMode,
   ToastItem,
+  AuraProject,
+  AuraSkill,
 } from '@/types';
 
 interface AuraState {
@@ -50,10 +52,14 @@ interface AuraState {
 
   // Toasts
   toasts: ToastItem[];
+  projects: AuraProject[];
+  skills: AuraSkill[];
+  activeProjectId: string | null;
 
   // Actions
   init: () => Promise<void>;
   setRoute: (route: PageRoute) => void;
+  setActiveProject: (projectId: string | null) => void;
   toggleSidebar: () => void;
   setTheme: (theme: ThemeMode) => Promise<void>;
   saveSettings: (patch: Partial<AppSettings>) => Promise<void>;
@@ -145,6 +151,64 @@ export const useAuraStore = create<AuraState>((set, get) => ({
   indexingProgress: {},
 
   toasts: [],
+  projects: [
+    {
+      id: 'aura-workspace',
+      name: 'Aura Workspace',
+      description: 'Build, research, and organize work with your local AI team.',
+      updatedAt: Date.now(),
+      taskCount: 8,
+      agentCount: 5,
+    },
+  ],
+  skills: [
+    {
+      id: 'coding',
+      name: 'Coding',
+      description: 'Plan, write, refactor, and review code.',
+      category: 'Development',
+      icon: '⌘',
+      status: 'ready',
+      enabled: true,
+    },
+    {
+      id: 'research',
+      name: 'Research',
+      description: 'Break down topics and produce source-aware notes.',
+      category: 'Research',
+      icon: '◎',
+      status: 'ready',
+      enabled: true,
+    },
+    {
+      id: 'documents',
+      name: 'Document Analyst',
+      description: 'Extract, compare, and summarize your documents.',
+      category: 'Documents',
+      icon: '▤',
+      status: 'ready',
+      enabled: true,
+    },
+    {
+      id: 'github',
+      name: 'GitHub Developer',
+      description: 'Review repositories, issues, branches, and pull requests.',
+      category: 'Development',
+      icon: '◉',
+      status: 'coming-soon',
+      enabled: false,
+    },
+    {
+      id: 'productivity',
+      name: 'Study Planner',
+      description: 'Turn goals into small, trackable study sessions.',
+      category: 'Productivity',
+      icon: '✦',
+      status: 'coming-soon',
+      enabled: false,
+    },
+  ],
+  activeProjectId: 'aura-workspace',
 
   init: async () => {
     const desktop = isTauriRuntime();
@@ -213,6 +277,7 @@ export const useAuraStore = create<AuraState>((set, get) => ({
   },
 
   setRoute: (route) => set({ activeRoute: route }),
+  setActiveProject: (projectId) => set({ activeProjectId: projectId }),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
 
   setTheme: async (theme) => {
@@ -309,7 +374,7 @@ export const useAuraStore = create<AuraState>((set, get) => ({
       await get().refreshModels();
       get().pushToast({
         type: added.length > 0 ? 'success' : 'info',
-        title: added.length > 0 ? `Found ${added.length} model(s)` : 'No new GGUF models found',
+        title: added.length > 0 ? `Found ${added.length} model(s)` : 'No new VEDH models found',
       });
       return added.length;
     } catch (err) {

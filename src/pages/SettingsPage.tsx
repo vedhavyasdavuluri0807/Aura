@@ -23,11 +23,12 @@ export function SettingsPage() {
     { mode: 'system', label: 'System', icon: Monitor },
   ];
 
-  const handlePickLlamaPath = async () => {
+  const handlePickVedhPath = async () => {
     if (!isDesktop) return;
     const p = await auraApi.pickExecutable();
     if (p) {
-      await saveSettings({ llamaServerPath: p });
+      await saveSettings({ vedhCliPath: p });
+      await useAuraStore.getState().refreshSystemInfo();
     }
   };
 
@@ -73,19 +74,19 @@ export function SettingsPage() {
 
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-aura-inkMuted">
-              llama-server Binary Path
+              Trusted vedh-cli executable
             </label>
             <div className="flex gap-2">
               <input
-                value={settings.llamaServerPath ?? ''}
-                onChange={(e) => void saveSettings({ llamaServerPath: e.target.value || null })}
-                placeholder={systemInfo?.llamaServerDetected ?? 'Auto-detected from PATH or system'}
+                value={settings.vedhCliPath ?? ''}
+                readOnly
+                placeholder={systemInfo?.vedhCliDetected ?? 'Choose vedh-cli or vedh-cli.exe'}
                 className="flex-1 h-9 px-3 rounded-xl glass-input text-xs font-mono select-text"
               />
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => void handlePickLlamaPath()}
+                onClick={() => void handlePickVedhPath()}
                 disabled={!isDesktop}
               >
                 <FolderOpen className="h-3.5 w-3.5" />
@@ -96,6 +97,11 @@ export function SettingsPage() {
 
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-aura-inkMuted">System Prompt</label>
+            <p className="text-xs text-aura-inkMuted">
+              CPU · Text only. Each reply loads the model and returns all at once. Local process
+              inspection tools may see prompts, including document excerpts. Avoid sensitive
+              content.
+            </p>
             <textarea
               value={settings.systemPrompt}
               onChange={(e) => void saveSettings({ systemPrompt: e.target.value })}
@@ -165,24 +171,6 @@ export function SettingsPage() {
                 step={512}
                 value={settings.contextLength}
                 onChange={(e) => void saveSettings({ contextLength: parseInt(e.target.value, 10) })}
-                className="w-full aura-slider"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span className="text-aura-inkMuted">GPU Layers</span>
-                <span className="font-mono text-aura-ink">
-                  {settings.gpuLayers < 0 ? 'All' : settings.gpuLayers}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={-1}
-                max={64}
-                step={1}
-                value={settings.gpuLayers}
-                onChange={(e) => void saveSettings({ gpuLayers: parseInt(e.target.value, 10) })}
                 className="w-full aura-slider"
               />
             </div>

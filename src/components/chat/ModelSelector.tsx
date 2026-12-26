@@ -65,7 +65,7 @@ export function ModelSelector() {
                 }}
                 className="mt-2 text-xs font-medium text-aura-accent hover:underline cursor-pointer"
               >
-                Import a GGUF model
+                Import a VEDH model
               </button>
             </div>
           ) : (
