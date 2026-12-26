@@ -74,7 +74,7 @@ export function SettingsPage() {
 
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-aura-inkMuted">
-              Trusted vedh-cli executable
+              Optional VEDH CLI · Qwen runs directly in Rust
             </label>
             <div className="flex gap-2">
               <input
@@ -98,8 +98,8 @@ export function SettingsPage() {
           <div className="space-y-1.5">
             <label className="block text-xs font-medium text-aura-inkMuted">System Prompt</label>
             <p className="text-xs text-aura-inkMuted">
-              CPU · Text only. Each reply loads the model and returns all at once. Local process
-              inspection tools may see prompts, including document excerpts. Avoid sensitive
+              VEDH CLI only · Text only. Each reply loads the model and returns all at once. Local
+              process inspection tools may see prompts, including document excerpts. Avoid sensitive
               content.
             </p>
             <textarea

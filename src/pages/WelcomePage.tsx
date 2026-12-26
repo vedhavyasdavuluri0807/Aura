@@ -57,7 +57,7 @@ export function WelcomePage() {
             </div>
             <h2 className="text-sm font-semibold text-aura-ink">Local Models</h2>
             <p className="text-xs text-aura-inkMuted mt-1.5 leading-relaxed">
-              Import VEDH models, inspect quantization and context limits, and manage RAM cleanly.
+              Import local models, inspect quantization and context limits, and manage RAM cleanly.
             </p>
             <p className="text-[11px] font-medium text-aura-accent mt-3">
               {models.length} installed

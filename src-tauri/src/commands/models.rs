@@ -12,7 +12,7 @@ use walkdir::WalkDir;
 #[tauri::command]
 pub async fn list_models(state: State<'_, AppState>) -> AuraResult<Vec<ModelRecord>> {
     let mut models = state.db.list_models()?;
-    models.retain(|m| m.architecture == "VEDH");
+    models.retain(|m| matches!(m.architecture.as_str(),"VEDH"|"qwen2"));
     let active_models = state.vedh.active_models().await;
 
     for m in &mut models {
@@ -92,7 +92,7 @@ pub async fn scan_model_directory(
             let p = entry.path();
             if p.extension()
                 .and_then(|e| e.to_str())
-                .map(|s| s.eq_ignore_ascii_case("json"))
+                .map(|s| s.eq_ignore_ascii_case("json") || s.eq_ignore_ascii_case("gguf"))
                 .unwrap_or(false)
             {
                 let canon = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());

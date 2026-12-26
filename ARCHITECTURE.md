@@ -53,6 +53,7 @@ Aura separates its desktop shell into a reactive React + TypeScript frontend and
   - `document_chunks` (stores serialized `f32` little-endian vector BLOBs alongside text and page/section metadata)
   - `embedding_cache` (SHA-256 keyed cache per embedding model)
 - `gguf.rs`: Pure-Rust GGUF v2/v3 header parser validating magic bytes and extracting model name, architecture, quantization (`general.file_type` with filename fallback), context length, embedding length, parameter size label, and conservative RAM estimate.
+- `qwen.rs` loads Qwen2-family GGUF weights with Candle on CPU. The runtime serializes generation and releases the KV cache after each response.
 - `vedh.rs` validates local exports and queues CPU generation through vedh-cli. Each request starts a child process, parses one JSON result and releases the weights on exit. Prompts are visible in process arguments.
 - `rag/`:
   - `parsers.rs`: Local text extraction for PDF (`lopdf`, per-page metadata), DOCX (`zip` + `quick-xml`, heading/section tracking, zip-bomb cap), Markdown (heading sections), CSV (header-labeled row windows), JSON (object key / array batch sections), and plain text.

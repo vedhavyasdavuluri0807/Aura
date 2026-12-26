@@ -158,8 +158,8 @@ export const auraApi = {
   pickModelFile: async (): Promise<string | null> => {
     const selected = await open({
       multiple: false,
-      title: 'Import VEDH Model',
-      filters: [{ name: 'VEDH Models', extensions: ['json'] }],
+      title: 'Import model',
+      filters: [{ name: 'Qwen GGUF or VEDH config', extensions: ['gguf', 'json'] }],
     });
     return typeof selected === 'string' ? selected : null;
   },

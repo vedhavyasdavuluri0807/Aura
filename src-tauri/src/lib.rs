@@ -3,6 +3,7 @@ pub mod db;
 pub mod error;
 pub mod gguf;
 pub mod vedh;
+mod qwen;
 pub mod models;
 pub mod rag;
 pub mod security;

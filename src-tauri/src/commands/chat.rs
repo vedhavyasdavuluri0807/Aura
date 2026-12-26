@@ -442,9 +442,11 @@ fn spawn_assistant_generation(
 
         // 2. Resolve model to run with
         let active_models = vedh.active_models().await;
-        let resolved_model_id = model_id.filter(|id| active_models.contains(id)).or_else(|| {
-            active_models.iter().next().cloned()
-        });
+        let resolved_model_id = match model_id {
+            Some(id) => active_models.get(&id).cloned(),
+            None if active_models.len()==1 => active_models.iter().next().cloned(),
+            None => None,
+        };
 
         let Some(target_model_id) = resolved_model_id else {
             let msg = if !citations.is_empty() {
@@ -464,7 +466,7 @@ fn spawn_assistant_generation(
                         .join("\n")
                 )
             } else {
-                "No local model is currently running. Import a VEDH config.json and click Start in the Models page (or use the model selector above) to generate responses.".to_string()
+                "Select and start a Qwen GGUF or VEDH model in Models.".to_string()
             };
 
             let _ = db.update_message_completion(
@@ -571,7 +573,7 @@ fn spawn_assistant_generation(
                 oai_messages,
                 &settings,
                 cancel_flag.clone(),
-                |delta, full| {
+                move |delta, full| {
                     let _ = app_for_delta.emit(
                         "chat:stream",
                         StreamEventPayload {

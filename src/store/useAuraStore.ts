@@ -374,7 +374,7 @@ export const useAuraStore = create<AuraState>((set, get) => ({
       await get().refreshModels();
       get().pushToast({
         type: added.length > 0 ? 'success' : 'info',
-        title: added.length > 0 ? `Found ${added.length} model(s)` : 'No new VEDH models found',
+        title: added.length > 0 ? `Found ${added.length} model(s)` : 'No new compatible models found',
       });
       return added.length;
     } catch (err) {

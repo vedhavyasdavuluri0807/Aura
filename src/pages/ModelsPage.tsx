@@ -77,7 +77,7 @@ export function ModelsPage() {
           <div>
             <h1 className="text-xl font-semibold text-aura-ink">Models</h1>
             <p className="text-xs text-aura-inkMuted mt-1">
-              CPU inference · Select config.json from a VEDH export.
+              Local CPU · Qwen2 / 2.5 Instruct GGUF or VEDH config.json
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -91,7 +91,7 @@ export function ModelsPage() {
             </Button>
             <Button variant="primary" onClick={() => void handleImport()} disabled={!isDesktop}>
               <Plus className="h-4 w-4" />
-              <span>Import VEDH</span>
+              <span>Import model</span>
             </Button>
           </div>
         </div>
@@ -124,7 +124,7 @@ export function ModelsPage() {
               <span className="text-aura-inkMuted">
                 Runtime:{' '}
                 <strong className="text-aura-ink">
-                  {systemInfo.vedhCliDetected ? 'vedh-cli ready' : 'vedh-cli missing'}
+                  {systemInfo.vedhCliDetected ? 'vedh-cli ready' : 'Optional VEDH CLI unset'}
                 </strong>
               </span>
             </div>
@@ -137,11 +137,11 @@ export function ModelsPage() {
             <EmptyState
               icon={<Cpu className="h-6 w-6" />}
               title="No models imported"
-              description="Select config.json in a VEDH export alongside tokenizer.json and one weights file. Start verifies the weights. Aura loads them again for each reply."
+              description="Choose a Qwen2 or Qwen2.5 Instruct .gguf beside its matching tokenizer.json, or select a VEDH export’s config.json."
               action={
                 <Button variant="primary" onClick={() => void handleImport()} disabled={!isDesktop}>
                   <Plus className="h-4 w-4" />
-                  <span>Import VEDH Model</span>
+                  <span>Import model</span>
                 </Button>
               }
             />

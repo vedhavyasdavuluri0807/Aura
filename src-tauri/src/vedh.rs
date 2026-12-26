@@ -29,6 +29,18 @@ pub struct GenerationOutput {
 }
 
 pub fn inspect(path: &Path) -> AuraResult<GgufMetadata> {
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+    {
+        let meta = crate::gguf::parse_gguf_metadata(path)?;
+        if meta.architecture != "qwen2" || !path.with_file_name("tokenizer.json").is_file() {
+            return Err(AuraError::InvalidModel(
+                "Choose Qwen2 or Qwen2.5 Instruct GGUF beside its tokenizer.json".into(),
+            ));
+        }
+        return Ok(meta);
+    }
     let invalid = || {
         AuraError::InvalidModel(
             "Choose VEDH config.json beside tokenizer.json and exported weights.".into(),
@@ -74,9 +86,14 @@ pub fn inspect(path: &Path) -> AuraResult<GgufMetadata> {
         is_embedding: false,
     })
 }
+#[derive(Clone)]
+enum Engine {
+    Vedh(PathBuf),
+    Qwen(Arc<Mutex<crate::qwen::Qwen>>),
+}
 #[derive(Default)]
 pub struct VedhManager {
-    models: Mutex<HashMap<String, (PathBuf, PathBuf, Arc<AtomicBool>)>>,
+    models: Mutex<HashMap<String, (Engine, PathBuf, Arc<AtomicBool>)>>,
     active_generations: Mutex<HashMap<String, Arc<AtomicBool>>>,
     worker: Mutex<()>,
 }
@@ -132,7 +149,11 @@ echo '{"generated_text":"Hello","generated_token_ids":[2]}'
         let manager = VedhManager::new();
         manager.models.lock().await.insert(
             "m".into(),
-            (bin, tmp.path().into(), Arc::new(AtomicBool::new(false))),
+            (
+                Engine::Vedh(bin),
+                tmp.path().into(),
+                Arc::new(AtomicBool::new(false)),
+            ),
         );
         let flag = manager.register_generation("chat").await;
         let settings = AppSettings::default();
@@ -174,13 +195,39 @@ impl VedhManager {
         self.models.lock().await.keys().cloned().collect()
     }
     pub async fn start_model(&self, model: &ModelRecord, settings: &AppSettings) -> AuraResult<()> {
+        let path = Path::new(&model.file_path);
+        let meta = inspect(path)?;
+        let dir = path.parent().unwrap().to_owned();
+        let _guard = self.worker.lock().await;
+        if meta.architecture == "qwen2" {
+            let path = path.to_owned();
+            let engine = tokio::task::spawn_blocking(move || {
+                let mut sys = sysinfo::System::new();
+                sys.refresh_memory();
+                if sys.available_memory()
+                    < meta.estimated_ram_bytes.saturating_add(1024 * 1024 * 1024)
+                {
+                    return Err(AuraError::InsufficientMemory(
+                        "Free RAM or choose a smaller GGUF.".into(),
+                    ));
+                }
+                crate::qwen::Qwen::load(&path).map_err(|e| AuraError::ModelRuntime(e.to_string()))
+            })
+            .await
+            .map_err(|e| AuraError::ModelRuntime(e.to_string()))??;
+            self.models.lock().await.insert(
+                model.id.clone(),
+                (
+                    Engine::Qwen(Arc::new(Mutex::new(engine))),
+                    dir,
+                    Arc::new(AtomicBool::new(false)),
+                ),
+            );
+            return Ok(());
+        }
         let bin = Self::discover(settings.vedh_cli_path.as_deref()).ok_or_else(|| {
             AuraError::ModelRuntime("Choose a trusted vedh-cli executable in Settings.".into())
         })?;
-        let path = Path::new(&model.file_path);
-        inspect(path)?;
-        let dir = path.parent().unwrap().to_owned();
-        let _guard = self.worker.lock().await;
         let mut cmd = Command::new(&bin);
         cmd.args(["info", "--model-dir"]).arg(&dir);
         limits(&mut cmd, settings)?;
@@ -198,7 +245,7 @@ impl VedhManager {
         }
         self.models.lock().await.insert(
             model.id.clone(),
-            (bin, dir, Arc::new(AtomicBool::new(false))),
+            (Engine::Vedh(bin), dir, Arc::new(AtomicBool::new(false))),
         );
         Ok(())
     }
@@ -251,7 +298,7 @@ impl VedhManager {
         mut on_delta: F,
     ) -> AuraResult<GenerationOutput>
     where
-        F: FnMut(&str, &str),
+        F: FnMut(&str, &str) + Send + 'static,
     {
         let (bin, dir, unloaded) = self
             .models
@@ -260,6 +307,26 @@ impl VedhManager {
             .get(model_id)
             .cloned()
             .ok_or_else(|| AuraError::ModelRuntime("Start the selected model first.".into()))?;
+        let bin = match bin {
+            Engine::Vedh(path) => path,
+            Engine::Qwen(model) => {
+                let _guard = self.worker.lock().await;
+                let settings = settings.clone();
+                return tokio::task::spawn_blocking(move || {
+                    let mut engine = model.blocking_lock();
+                    let result = engine.generate(
+                        messages,
+                        &settings,
+                        || cancel_flag.load(Ordering::SeqCst) || unloaded.load(Ordering::SeqCst),
+                        on_delta,
+                    );
+                    engine.release_cache();
+                    result.map_err(|e| AuraError::ModelRuntime(e.to_string()))
+                })
+                .await
+                .map_err(|e| AuraError::ModelRuntime(e.to_string()))?;
+            }
+        };
         let mut prompt = String::new();
         for msg in messages {
             let content = msg.content.as_str().ok_or_else(|| {
